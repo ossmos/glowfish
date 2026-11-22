@@ -12,8 +12,8 @@ opens a measurement file. Without a file, a file dialog opens. All
 The window has three parts:
 
 - the **view** with the data, filling the window,
-- **controls** on top of it: the display mode on the top left, the PNG button on the top right
-  and the colour legend on the right,
+- **controls** on top of it: the display mode on the top left, the PNG and copy buttons on the top
+  right and the colour legend on the right,
 - the **timeline** at the bottom, an overview of the whole file with the displayed time window.
 
 The viewer only draws a new picture when something changes, so it does not use the graphics
@@ -149,5 +149,10 @@ Panning and the timeline work as for spectrograms.
 The **PNG** button saves the window as it is, including the controls, to the current
 directory. The file is named after the measurement file and the displayed rows, e.g.
 `p000665c0b01_000_3642696-3646792.png`.
+
+The **copy** button next to it, with the clipboard icon, puts the window on the clipboard
+instead, ready to paste into a report, a chat or an image editor. What is copied is set by
+[`clipboard.format`](../configuration.md#clipboard); so far the only format is `"png"`, the
+same picture the PNG button saves.
 
 For pictures without controls, in any size, use [`glowfish export`](export.md).

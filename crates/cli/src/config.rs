@@ -8,7 +8,8 @@ use bevy::input::mouse::MouseButton;
 use clap::ValueEnum;
 use glowfish_data::Scaling;
 use glowfish_viz::{
-    CellValue, Colormap, Controls, DisplayMode, Labels, Perspective, VisualizationConfig,
+    CellValue, ClipboardFormat, Colormap, Controls, DisplayMode, Labels, Perspective,
+    VisualizationConfig,
 };
 use serde::{Deserialize, Serialize};
 
@@ -101,6 +102,10 @@ cache_mb = 512
 width = 1920
 height = 1080
 
+[clipboard]
+# What the copy button (clipboard icon) of the viewer puts on the clipboard: "png" (the window as an image)
+format = "png"
+
 [metadata]
 # Database of the metadata cache used when opening folders: a file path, or ":memory:"
 database = ":memory:"
@@ -117,6 +122,7 @@ pub struct Config {
     pub controls: ControlsConfig,
     pub loading: LoadingConfig,
     pub export: ExportConfig,
+    pub clipboard: ClipboardConfig,
     pub metadata: MetadataConfig,
 }
 
@@ -255,6 +261,21 @@ impl Default for ExportConfig {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ClipboardConfig {
+    pub format: ClipboardFormatName,
+}
+
+/// What the copy button puts on the clipboard; new formats are added here and in
+/// [`ClipboardFormat`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum ClipboardFormatName {
+    #[default]
+    Png,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct MetadataConfig {
@@ -354,6 +375,9 @@ impl Config {
                 ColormapName::Viridis => Colormap::Viridis,
                 ColormapName::Jet => Colormap::Jet,
             },
+            clipboard: match self.clipboard.format {
+                ClipboardFormatName::Png => ClipboardFormat::Png,
+            },
             scaling: self.scaling()?,
             axes: v.axes,
             labels: self.labels.clone(),
@@ -418,6 +442,23 @@ mod tests {
         assert_eq!(colormap(""), Colormap::Viridis);
         assert_eq!(colormap("[view]\ncolormap = \"jet\"\n"), Colormap::Jet);
         assert!(Config::parse("[view]\ncolormap = \"rainbow\"\n").is_err());
+    }
+
+    #[test]
+    fn clipboard_formats() {
+        let format = |text: &str| {
+            Config::parse(text)
+                .unwrap()
+                .visualization()
+                .unwrap()
+                .clipboard
+        };
+        assert_eq!(format(""), ClipboardFormat::Png);
+        assert_eq!(
+            format("[clipboard]\nformat = \"png\"\n"),
+            ClipboardFormat::Png
+        );
+        assert!(Config::parse("[clipboard]\nformat = \"bmp\"\n").is_err());
     }
 
     #[test]

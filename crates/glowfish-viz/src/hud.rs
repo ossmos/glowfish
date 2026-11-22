@@ -46,16 +46,17 @@ pub struct HudPlugin;
 
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            Update,
-            (
-                spawn_hud.run_if(resource_exists::<crate::Rebuild>),
-                (style_buttons, update_legend, update_readout, update_title)
-                    .after(crate::DataSystems),
-            )
-                .chain()
-                .run_if(resource_exists::<Dataset>),
-        );
+        app.init_resource::<crate::clipboard::SystemClipboard>()
+            .add_systems(
+                Update,
+                (
+                    spawn_hud.run_if(resource_exists::<crate::Rebuild>),
+                    (style_buttons, update_legend, update_readout, update_title)
+                        .after(crate::DataSystems),
+                )
+                    .chain()
+                    .run_if(resource_exists::<Dataset>),
+            );
     }
 }
 
@@ -75,6 +76,15 @@ fn colored_text(value: impl Into<String>, size: f32, color: Color) -> impl Bundl
 }
 
 fn button(label: &str) -> impl Bundle {
+    (button_frame(), children![text(label, 15.0)])
+}
+
+/// A button showing an icon instead of a label, the same size as a text button.
+fn icon_button(icon: impl Bundle) -> impl Bundle {
+    (button_frame(), children![icon])
+}
+
+fn button_frame() -> impl Bundle {
     (
         Button,
         Hovered::default(),
@@ -87,7 +97,48 @@ fn button(label: &str) -> impl Bundle {
         },
         BorderColor::all(Color::srgb(0.7, 0.7, 0.7)),
         BackgroundColor(BUTTON),
-        children![text(label, 15.0)],
+    )
+}
+
+/// A clipboard drawn from UI nodes in the text colour: a board with two lines of text and a
+/// clip on top. As tall as a line of button text.
+fn clipboard_icon() -> impl Bundle {
+    let part = |left: f32, top: f32, width: f32, height: f32| Node {
+        position_type: PositionType::Absolute,
+        left: px(left),
+        top: px(top),
+        width: px(width),
+        height: px(height),
+        ..default()
+    };
+    (
+        Node {
+            width: px(13),
+            height: px(18),
+            ..default()
+        },
+        children![
+            // board
+            (
+                Node {
+                    border: px(1.5).all(),
+                    border_radius: BorderRadius::all(px(2)),
+                    ..part(0.0, 2.5, 13.0, 15.0)
+                },
+                BorderColor::all(TEXT),
+            ),
+            // clip
+            (
+                Node {
+                    border_radius: BorderRadius::all(px(1)),
+                    ..part(3.5, 1.0, 6.0, 4.0)
+                },
+                BackgroundColor(TEXT),
+            ),
+            // lines of text
+            (part(3.5, 9.0, 6.0, 1.5), BackgroundColor(TEXT)),
+            (part(3.5, 12.5, 6.0, 1.5), BackgroundColor(TEXT)),
+        ],
     )
 }
 
@@ -163,7 +214,13 @@ fn spawn_hud(
                 column_gap: px(6),
                 ..default()
             },
-            children![(button(&config.labels.save_png), observe(export_png))],
+            children![
+                (button(&config.labels.save_png), observe(export_png)),
+                (
+                    icon_button(clipboard_icon()),
+                    observe(crate::clipboard::copy)
+                ),
+            ],
         ));
     }
 

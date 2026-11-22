@@ -4,6 +4,7 @@
 
 mod axes;
 mod camera;
+mod clipboard;
 mod colormap;
 mod config;
 mod dataset;
@@ -22,7 +23,8 @@ use bevy::winit::WinitSettings;
 
 pub use camera::{BlocksViewInput, ViewRig};
 pub use config::{
-    CellValue, Colormap, Controls, DisplayMode, Layout, Perspective, VisualizationConfig,
+    CellValue, ClipboardFormat, Colormap, Controls, DisplayMode, Layout, Perspective,
+    VisualizationConfig,
 };
 pub use dataset::{DataKind, Dataset, Selection};
 pub use labels::{Labels, fill};

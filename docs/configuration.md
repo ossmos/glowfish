@@ -123,6 +123,10 @@ cache_mb = 512
 width = 1920
 height = 1080
 
+[clipboard]
+# What the copy button (clipboard icon) of the viewer puts on the clipboard: "png" (the window as an image)
+format = "png"
+
 [metadata]
 # Database of the metadata cache used when opening folders: a file path, or ":memory:"
 database = ":memory:"
@@ -293,6 +297,14 @@ back to places you looked at before.
 | `height` | `1080` | height in pixels |
 
 `--size` overrides both.
+
+## clipboard
+
+What the copy button (the clipboard icon) of the [viewer](usage/viewer.md#saving-a-picture) puts on the clipboard.
+
+| Key | Default | |
+| --- | --- | --- |
+| `format` | `"png"` | `"png"`: the window as an image, as the PNG button saves it |
 
 ## metadata
 
