@@ -24,7 +24,8 @@ mode = "surface"
 # "range": boxes from the minimum to the maximum (keeps peaks and gaps)
 cells = "max"
 # Colours of the amplitude: "viridis" (perceptually uniform, readable with colour vision
-# deficiencies) or "jet" (blue over cyan, yellow and red)
+# deficiencies), "jet" (blue over cyan, yellow and red) or "analyzer4d" (blue over red and
+# yellow to white)
 colormap = "viridis"
 # Most cells (cubes or surface vertices) drawn; lower it for older hardware.
 # 65536 gives 512 (time) x 128 (frequency) cells.

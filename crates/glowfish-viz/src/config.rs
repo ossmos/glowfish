@@ -30,7 +30,7 @@ pub enum Colormap {
     Viridis,
     /// Dark blue over cyan, yellow and red to dark red, as in MATLAB.
     Jet,
-    /// Blue over red, red and yellow to white, as in the Analyzer4D 3D view.
+    /// Blue over red and yellow to white, as in the Analyzer4D 3D view.
     Analyzer4D,
 }
 
