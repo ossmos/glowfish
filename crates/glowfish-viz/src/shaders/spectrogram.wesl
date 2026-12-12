@@ -16,7 +16,7 @@ struct Params {
     mode: u32,
     // 0: columns up to the maximum, 1: boxes from minimum to maximum
     cell_value: u32,
-    // 0: viridis, 1: jet
+    // 0: viridis, 1: jet, 2: analyzer4d
     colormap: u32,
     // local x range that is inside the selection; the rest is discarded
     clip_x: vec2<f32>,
@@ -84,9 +84,29 @@ fn jet(t: f32) -> vec3<f32> {
     return clamp(vec3<f32>(1.5) - abs(vec3<f32>(x) - vec3<f32>(3.0, 2.0, 1.0)), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
+// analyzer4d, piecewise linear; keep in sync with colormap.rs
+fn analyzer4d(t: f32) -> vec3<f32> {
+    let blue = vec3<f32>(0.0, 0.0, 1.0);
+    let red = vec3<f32>(1.0, 0.0, 0.0);
+    let yellow = vec3<f32>(1.0, 1.0, 0.0);
+    let white = vec3<f32>(1.0, 1.0, 1.0);
+    let x = clamp(t, 0.0, 1.0);
+    if x < 0.1 {
+        return mix(blue, red, x / 0.1);
+    }
+    if x < 0.5 {
+        return mix(red, yellow, (x - 0.1) / 0.4);
+    }
+    // reaches white at 0.9 and stays there
+    return mix(yellow, white, clamp((x - 0.5) / 0.4, 0.0, 1.0));
+}
+
 fn colormap(t: f32) -> vec3<f32> {
     if params.colormap == 1u {
         return jet(t);
+    }
+    if params.colormap == 2u {
+        return analyzer4d(t);
     }
     return viridis(t);
 }

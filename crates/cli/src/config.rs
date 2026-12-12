@@ -178,6 +178,8 @@ pub enum Cells {
 pub enum ColormapName {
     Viridis,
     Jet,
+    #[value(name = "analyzer4d")]
+    Analyzer4D,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -376,6 +378,7 @@ impl Config {
             colormap: match v.colormap {
                 ColormapName::Viridis => Colormap::Viridis,
                 ColormapName::Jet => Colormap::Jet,
+                ColormapName::Analyzer4D => Colormap::Analyzer4D,
             },
             clipboard: match self.clipboard.format {
                 ClipboardFormatName::Png => ClipboardFormat::Png,
