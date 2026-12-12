@@ -32,6 +32,15 @@ pub enum Colormap {
     Jet,
 }
 
+/// What the copy button puts on the clipboard. More formats (e.g. the displayed data as text)
+/// can be added as variants.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ClipboardFormat {
+    /// The picture of the current view that the PNG button saves (the same as `glowfish export`).
+    #[default]
+    Png,
+}
+
 /// What is shown around the plot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Layout {
@@ -86,6 +95,8 @@ pub struct VisualizationConfig {
     pub mode: DisplayMode,
     pub cell_value: CellValue,
     pub colormap: Colormap,
+    /// What the copy button puts on the clipboard.
+    pub clipboard: ClipboardFormat,
     pub scaling: Scaling,
     pub controls: Controls,
     pub perspective: Perspective,
@@ -95,6 +106,8 @@ pub struct VisualizationConfig {
     pub axes: bool,
     /// Every text shown to users.
     pub labels: Labels,
+    /// Size in pixels of report images: `glowfish export` and the PNG and copy buttons.
+    pub export_size: UVec2,
     /// Width of a panel left of the view in UI pixels (scaled by `UiScale`); the view, HUD and
     /// timeline start right of it. The panel's owner provides a full-window UI camera.
     pub view_left: f32,
@@ -114,12 +127,14 @@ impl Default for VisualizationConfig {
             mode: DisplayMode::default(),
             cell_value: CellValue::default(),
             colormap: Colormap::default(),
+            clipboard: ClipboardFormat::default(),
             scaling: Scaling::default(),
             controls: Controls::default(),
             perspective: Perspective::default(),
             layout: Layout::default(),
             axes: false,
             labels: Labels::default(),
+            export_size: UVec2::new(1920, 1080),
             view_left: 0.0,
         }
     }

@@ -10,6 +10,9 @@ rendered on the graphics card and written directly.
 An export contains the plot, the colour legend, a title with the file name, the time range and
 the frequency range, and the axis labels. Buttons and the timeline are left out.
 
+The PNG and copy buttons of the [viewer](viewer.md#saving-a-picture) produce the same picture
+for the displayed time window, from the current camera angle.
+
 ![An exported image](../images/cubes-range.png)
 
 ## Examples

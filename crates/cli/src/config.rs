@@ -5,10 +5,12 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use bevy::input::mouse::MouseButton;
+use bevy::math::UVec2;
 use clap::ValueEnum;
 use glowfish_data::Scaling;
 use glowfish_viz::{
-    CellValue, Colormap, Controls, DisplayMode, Labels, Perspective, VisualizationConfig,
+    CellValue, ClipboardFormat, Colormap, Controls, DisplayMode, Labels, Perspective,
+    VisualizationConfig,
 };
 use serde::{Deserialize, Serialize};
 
@@ -43,7 +45,7 @@ distance = 22.0
 time = "time [ms]"
 frequency = "frequency [{unit}]"
 amplitude = "amplitude"
-# Buttons: display mode and saving the window as PNG
+# Buttons: display mode and saving the view as PNG
 surface = "Surface"
 cubes = "Cubes"
 save_png = "PNG"
@@ -97,9 +99,14 @@ threads = 0
 cache_mb = 512
 
 [export]
-# Image size of `glowfish export` in pixels
+# Image size in pixels of `glowfish export` and of the PNG and copy buttons of the viewer
 width = 1920
 height = 1080
+
+[clipboard]
+# What the copy button (clipboard icon) of the viewer puts on the clipboard: "png" (the
+# picture the PNG button saves)
+format = "png"
 
 [metadata]
 # Database of the metadata cache used when opening folders: a file path, or ":memory:"
@@ -117,6 +124,7 @@ pub struct Config {
     pub controls: ControlsConfig,
     pub loading: LoadingConfig,
     pub export: ExportConfig,
+    pub clipboard: ClipboardConfig,
     pub metadata: MetadataConfig,
 }
 
@@ -255,6 +263,21 @@ impl Default for ExportConfig {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ClipboardConfig {
+    pub format: ClipboardFormatName,
+}
+
+/// What the copy button puts on the clipboard; new formats are added here and in
+/// [`ClipboardFormat`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "lowercase")]
+pub enum ClipboardFormatName {
+    #[default]
+    Png,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct MetadataConfig {
@@ -354,6 +377,9 @@ impl Config {
                 ColormapName::Viridis => Colormap::Viridis,
                 ColormapName::Jet => Colormap::Jet,
             },
+            clipboard: match self.clipboard.format {
+                ClipboardFormatName::Png => ClipboardFormat::Png,
+            },
             scaling: self.scaling()?,
             axes: v.axes,
             labels: self.labels.clone(),
@@ -366,6 +392,7 @@ impl Config {
                 pitch: v.pitch.to_radians(),
                 distance: v.distance,
             },
+            export_size: UVec2::new(self.export.width, self.export.height),
             ..VisualizationConfig::default()
         })
     }
@@ -418,6 +445,39 @@ mod tests {
         assert_eq!(colormap(""), Colormap::Viridis);
         assert_eq!(colormap("[view]\ncolormap = \"jet\"\n"), Colormap::Jet);
         assert!(Config::parse("[view]\ncolormap = \"rainbow\"\n").is_err());
+    }
+
+    #[test]
+    fn export_size() {
+        let size = |text: &str| {
+            Config::parse(text)
+                .unwrap()
+                .visualization()
+                .unwrap()
+                .export_size
+        };
+        assert_eq!(size(""), UVec2::new(1920, 1080));
+        assert_eq!(
+            size("[export]\nwidth = 800\nheight = 600\n"),
+            UVec2::new(800, 600)
+        );
+    }
+
+    #[test]
+    fn clipboard_formats() {
+        let format = |text: &str| {
+            Config::parse(text)
+                .unwrap()
+                .visualization()
+                .unwrap()
+                .clipboard
+        };
+        assert_eq!(format(""), ClipboardFormat::Png);
+        assert_eq!(
+            format("[clipboard]\nformat = \"png\"\n"),
+            ClipboardFormat::Png
+        );
+        assert!(Config::parse("[clipboard]\nformat = \"bmp\"\n").is_err());
     }
 
     #[test]
