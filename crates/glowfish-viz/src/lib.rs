@@ -14,6 +14,7 @@ mod indicator;
 mod labels;
 mod layout;
 mod loading;
+mod report;
 mod signal;
 mod spectrogram;
 mod timeline;
@@ -29,6 +30,7 @@ pub use config::{
 pub use dataset::{DataKind, Dataset, Selection};
 pub use labels::{Labels, fill};
 pub use loading::{DataPlugin, DataSystems, DisplayedGrid, Loading, grid_size};
+pub use report::{Report, ReportError, TIMEOUT_SECS, render_report, report_perspective, save_png};
 pub use spectrogram::SpectrogramMaterial;
 
 /// Render into this image instead of the window, e.g. for offscreen exports. Insert it before the

@@ -65,7 +65,7 @@ distance = 22.0
 time = "time [ms]"
 frequency = "frequency [{unit}]"
 amplitude = "amplitude"
-# Buttons: display mode and saving the window as PNG
+# Buttons: display mode and saving the view as PNG
 surface = "Surface"
 cubes = "Cubes"
 save_png = "PNG"
@@ -119,12 +119,13 @@ threads = 0
 cache_mb = 512
 
 [export]
-# Image size of `glowfish export` in pixels
+# Image size in pixels of `glowfish export` and of the PNG and copy buttons of the viewer
 width = 1920
 height = 1080
 
 [clipboard]
-# What the copy button (clipboard icon) of the viewer puts on the clipboard: "png" (the window as an image)
+# What the copy button (clipboard icon) of the viewer puts on the clipboard: "png" (the
+# picture the PNG button saves)
 format = "png"
 
 [metadata]
@@ -162,7 +163,7 @@ order. A text set to `""` is not shown. Numbers and units (ms, Hz, kHz) are not 
 | `amplitude` | `"amplitude"` | | title of the amplitude axis of signals |
 | `surface` | `"Surface"` | | display mode button |
 | `cubes` | `"Cubes"` | | display mode button |
-| `save_png` | `"PNG"` | | button that saves the window |
+| `save_png` | `"PNG"` | | button that saves the view as PNG |
 | `hint_spectrogram` | `"time: right   frequency: depth   amplitude: up"` | | hint shown without axes |
 | `hint_signal` | `"time: right   amplitude: up"` | | hint shown without axes |
 | `readout_time` | `"t = {time}"` | `{time}` | [readout](usage/viewer.md#controls) under the cursor |
@@ -293,10 +294,10 @@ back to places you looked at before.
 
 | Key | Default | |
 | --- | --- | --- |
-| `width` | `1920` | width of [exported images](usage/export.md) in pixels |
+| `width` | `1920` | width in pixels of [exported images](usage/export.md) and of the pictures of the [PNG and copy buttons](usage/viewer.md#saving-a-picture) |
 | `height` | `1080` | height in pixels |
 
-`--size` overrides both.
+`--size` overrides both for `glowfish export`.
 
 ## clipboard
 
@@ -304,7 +305,7 @@ What the copy button (the clipboard icon) of the [viewer](usage/viewer.md#saving
 
 | Key | Default | |
 | --- | --- | --- |
-| `format` | `"png"` | `"png"`: the window as an image, as the PNG button saves it |
+| `format` | `"png"` | `"png"`: the picture of the displayed time window, as the PNG button saves it |
 
 ## metadata
 

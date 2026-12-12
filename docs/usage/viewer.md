@@ -146,13 +146,19 @@ Panning and the timeline work as for spectrograms.
 
 ## Saving a picture
 
-The **PNG** button saves the window as it is, including the controls, to the current
-directory. The file is named after the measurement file and the displayed rows, e.g.
+The **PNG** button saves the displayed time window as the same picture
+[`glowfish export`](export.md) renders: the plot, the colour legend, the axis labels and a title,
+without buttons and timeline. The picture uses the current camera angle, display mode and
+colours, and its size is [`export.width` × `export.height`](../configuration.md#export)
+(1920 × 1080 by default), whatever the size of the window. It is saved to the current directory
+and named after the measurement file and the displayed rows, e.g.
 `p000665c0b01_000_3642696-3646792.png`.
 
-The **copy** button next to it, with the clipboard icon, puts the window on the clipboard
+The **copy** button next to it, with the clipboard icon, puts the picture on the clipboard
 instead, ready to paste into a report, a chat or an image editor. What is copied is set by
 [`clipboard.format`](../configuration.md#clipboard); so far the only format is `"png"`, the
 same picture the PNG button saves.
 
-For pictures without controls, in any size, use [`glowfish export`](export.md).
+The picture is rendered in the background and takes a second or two; the viewer stays usable
+meanwhile. Until the picture is saved or copied, the border of the button pulses blue and the
+button ignores further presses.

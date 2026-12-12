@@ -36,7 +36,7 @@ pub enum Colormap {
 /// can be added as variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ClipboardFormat {
-    /// The window as an image, like the PNG button saves it.
+    /// The picture of the current view that the PNG button saves (the same as `glowfish export`).
     #[default]
     Png,
 }
@@ -106,6 +106,8 @@ pub struct VisualizationConfig {
     pub axes: bool,
     /// Every text shown to users.
     pub labels: Labels,
+    /// Size in pixels of report images: `glowfish export` and the PNG and copy buttons.
+    pub export_size: UVec2,
     /// Width of a panel left of the view in UI pixels (scaled by `UiScale`); the view, HUD and
     /// timeline start right of it. The panel's owner provides a full-window UI camera.
     pub view_left: f32,
@@ -132,6 +134,7 @@ impl Default for VisualizationConfig {
             layout: Layout::default(),
             axes: false,
             labels: Labels::default(),
+            export_size: UVec2::new(1920, 1080),
             view_left: 0.0,
         }
     }

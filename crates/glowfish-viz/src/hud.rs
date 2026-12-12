@@ -2,14 +2,15 @@ use bevy::asset::RenderAssetUsages;
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
-use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::ui_widgets::{Activate, Button, observe};
+use bevy::window::RequestRedraw;
 use glowfish_data::{Grid, MinMaxCell};
 
 use crate::camera::{BlocksViewInput, ViewRig, ground_point, view_cursor, view_size};
 use crate::colormap::rgba8;
 use crate::indicator::HideWhileLoading;
 use crate::layout::{FREQ_EXTENT, TIME_EXTENT};
+use crate::report::{ReportBusy, ViewerReport};
 use crate::signal::{PLOT_MARGIN, plot_rect};
 use crate::spectrogram::value_range;
 use crate::timeline::TIMELINE_HEIGHT;
@@ -22,6 +23,11 @@ const BUTTON: Color = Color::srgb(0.2, 0.2, 0.22);
 const BUTTON_HOVERED: Color = Color::srgb(0.28, 0.28, 0.31);
 const BUTTON_SELECTED: Color = Color::srgb(0.88, 0.88, 0.88);
 const TEXT: Color = Color::srgb(0.9, 0.9, 0.9);
+const BORDER: Color = Color::srgb(0.7, 0.7, 0.7);
+/// Border of a button whose picture is being rendered; the accent of the loading indicators.
+const BUSY: Color = Color::srgb(0.16, 0.47, 0.84);
+/// Seconds of one pulse of a busy button's border.
+const BUSY_PERIOD: f32 = 1.2;
 const LEGEND_STEPS: u32 = 256;
 
 #[derive(Component)]
@@ -95,7 +101,7 @@ fn button_frame() -> impl Bundle {
             border_radius: BorderRadius::all(px(5)),
             ..default()
         },
-        BorderColor::all(Color::srgb(0.7, 0.7, 0.7)),
+        BorderColor::all(BORDER),
         BackgroundColor(BUTTON),
     )
 }
@@ -215,9 +221,14 @@ fn spawn_hud(
                 ..default()
             },
             children![
-                (button(&config.labels.save_png), observe(export_png)),
+                (
+                    button(&config.labels.save_png),
+                    ReportBusy::default(),
+                    observe(export_png)
+                ),
                 (
                     icon_button(clipboard_icon()),
+                    ReportBusy::default(),
                     observe(crate::clipboard::copy)
                 ),
             ],
@@ -338,42 +349,62 @@ fn set_mode(mode: DisplayMode) -> impl FnMut(On<Activate>, ResMut<VisualizationC
     }
 }
 
-fn export_png(
-    _: On<Activate>,
-    mut commands: Commands,
-    dataset: Res<Dataset>,
-    selection: Option<Res<Selection>>,
-) {
-    let range = selection.map_or(0..dataset.rows(), |s| s.rows());
-    let stem = dataset.name.replace(['.', ' '], "_");
-    let path = format!("{stem}_{}-{}.png", range.start, range.end);
-    info!("exporting {path}");
-    commands
-        .spawn(Screenshot::primary_window())
-        .observe(save_to_disk(path));
+fn export_png(activate: On<Activate>, view: ViewerReport, busy: Query<&ReportBusy>) {
+    let Ok(busy) = busy.get(activate.entity) else {
+        return;
+    };
+    let path = std::path::PathBuf::from(view.file_name());
+    view.spawn(busy, move |image| {
+        crate::save_png(&image, &path)
+            .map(|()| format!("saved {}", path.display()))
+            .map_err(|e| e.to_string())
+    });
 }
+
+/// What [`style_buttons`] reads and changes on a button.
+type ButtonStyle = (
+    &'static Hovered,
+    Option<&'static ModeButton>,
+    Option<&'static mut ReportBusy>,
+    &'static mut BackgroundColor,
+    &'static mut BorderColor,
+    &'static Children,
+);
 
 fn style_buttons(
     config: Res<VisualizationConfig>,
-    mut buttons: Query<
-        (
-            &Hovered,
-            Option<&ModeButton>,
-            &mut BackgroundColor,
-            &Children,
-        ),
-        With<Button>,
-    >,
+    time: Res<Time<Real>>,
+    mut buttons: Query<ButtonStyle, With<Button>>,
     mut texts: Query<&mut TextColor>,
+    mut redraw: MessageWriter<RequestRedraw>,
 ) {
-    for (hovered, mode, mut background, children) in &mut buttons {
+    let now = time.elapsed_secs();
+    for (hovered, mode, busy, mut background, mut border, children) in &mut buttons {
         let selected = mode.is_some_and(|m| m.0 == config.mode);
-        let color = match (selected, hovered.get()) {
-            (true, _) => BUTTON_SELECTED,
-            (false, true) => BUTTON_HOVERED,
-            (false, false) => BUTTON,
+        // seconds since the render of this button started, while it runs
+        let busy_for = busy.and_then(|mut busy| {
+            // bookkeeping only; nothing reacts to changes of this component
+            let busy = busy.bypass_change_detection();
+            busy.since = busy.is_busy().then(|| busy.since.unwrap_or(now));
+            busy.since.map(|since| now - since)
+        });
+        let busy = busy_for.is_some();
+        let color = match (selected, busy, hovered.get()) {
+            (true, _, _) => BUTTON_SELECTED,
+            // a busy button ignores presses, so it does not light up under the cursor
+            (false, false, true) => BUTTON_HOVERED,
+            _ => BUTTON,
         };
         background.set_if_neq(BackgroundColor(color));
+        let edge = match busy_for {
+            Some(secs) => {
+                // the viewer only draws on input; keep drawing while the border pulses
+                redraw.write(RequestRedraw);
+                BORDER.mix(&BUSY, busy_pulse(secs))
+            }
+            None => BORDER,
+        };
+        border.set_if_neq(BorderColor::all(edge));
         for child in children {
             if let Ok(mut text) = texts.get_mut(*child) {
                 let color = if selected { Color::BLACK } else { TEXT };
@@ -381,6 +412,12 @@ fn style_buttons(
             }
         }
     }
+}
+
+/// How far a busy button's border is from its normal colour towards [`BUSY`], from 0 to 1, at
+/// `secs` after the render started; fully blue right after the press.
+fn busy_pulse(secs: f32) -> f32 {
+    0.5 + 0.5 * (secs / BUSY_PERIOD * std::f32::consts::TAU).cos()
 }
 
 /// Rgba8 pixels of the colour bar, the highest value on top.
@@ -511,6 +548,16 @@ fn update_readout(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn busy_border_pulses_between_the_normal_colour_and_blue() {
+        assert!((busy_pulse(0.0) - 1.0).abs() < 1e-6);
+        assert!(busy_pulse(BUSY_PERIOD / 2.0).abs() < 1e-6);
+        assert!((busy_pulse(BUSY_PERIOD) - 1.0).abs() < 1e-5);
+        for i in 0..100 {
+            assert!((0.0..=1.0).contains(&busy_pulse(i as f32 * 0.05)));
+        }
+    }
 
     #[test]
     fn cell_lookup() {

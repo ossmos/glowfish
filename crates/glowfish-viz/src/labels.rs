@@ -18,7 +18,7 @@ pub struct Labels {
     /// Display mode buttons.
     pub surface: String,
     pub cubes: String,
-    /// Button that saves the window as PNG.
+    /// Button that saves the view as PNG, like `glowfish export`.
     pub save_png: String,
 
     /// Hints shown instead of the axes.

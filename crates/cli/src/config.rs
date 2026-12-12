@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use bevy::input::mouse::MouseButton;
+use bevy::math::UVec2;
 use clap::ValueEnum;
 use glowfish_data::Scaling;
 use glowfish_viz::{
@@ -44,7 +45,7 @@ distance = 22.0
 time = "time [ms]"
 frequency = "frequency [{unit}]"
 amplitude = "amplitude"
-# Buttons: display mode and saving the window as PNG
+# Buttons: display mode and saving the view as PNG
 surface = "Surface"
 cubes = "Cubes"
 save_png = "PNG"
@@ -98,12 +99,13 @@ threads = 0
 cache_mb = 512
 
 [export]
-# Image size of `glowfish export` in pixels
+# Image size in pixels of `glowfish export` and of the PNG and copy buttons of the viewer
 width = 1920
 height = 1080
 
 [clipboard]
-# What the copy button (clipboard icon) of the viewer puts on the clipboard: "png" (the window as an image)
+# What the copy button (clipboard icon) of the viewer puts on the clipboard: "png" (the
+# picture the PNG button saves)
 format = "png"
 
 [metadata]
@@ -390,6 +392,7 @@ impl Config {
                 pitch: v.pitch.to_radians(),
                 distance: v.distance,
             },
+            export_size: UVec2::new(self.export.width, self.export.height),
             ..VisualizationConfig::default()
         })
     }
@@ -442,6 +445,22 @@ mod tests {
         assert_eq!(colormap(""), Colormap::Viridis);
         assert_eq!(colormap("[view]\ncolormap = \"jet\"\n"), Colormap::Jet);
         assert!(Config::parse("[view]\ncolormap = \"rainbow\"\n").is_err());
+    }
+
+    #[test]
+    fn export_size() {
+        let size = |text: &str| {
+            Config::parse(text)
+                .unwrap()
+                .visualization()
+                .unwrap()
+                .export_size
+        };
+        assert_eq!(size(""), UVec2::new(1920, 1080));
+        assert_eq!(
+            size("[export]\nwidth = 800\nheight = 600\n"),
+            UVec2::new(800, 600)
+        );
     }
 
     #[test]
