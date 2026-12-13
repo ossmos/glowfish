@@ -36,12 +36,40 @@ pub fn jet(t: f32) -> Color {
     Color::srgb(channel(3.0), channel(2.0), channel(1.0))
 }
 
+/// The Analyzer4D colormap for `t` in `0.0..=1.0`, piecewise linear (also used in the shader,
+/// keep both in sync): blue to red up to 0.1, red to yellow up to 0.5, yellow to white up to 0.9,
+/// then white.
+pub fn analyzer4d(t: f32) -> Color {
+    const BLUE: [f32; 3] = [0.0, 0.0, 1.0];
+    const RED: [f32; 3] = [1.0, 0.0, 0.0];
+    const YELLOW: [f32; 3] = [1.0, 1.0, 0.0];
+    const WHITE: [f32; 3] = [1.0, 1.0, 1.0];
+    let mix = |a: [f32; 3], b: [f32; 3], f: f32| {
+        let f = f.clamp(0.0, 1.0);
+        Color::srgb(
+            a[0] + (b[0] - a[0]) * f,
+            a[1] + (b[1] - a[1]) * f,
+            a[2] + (b[2] - a[2]) * f,
+        )
+    };
+    let t = t.clamp(0.0, 1.0);
+    if t < 0.1 {
+        mix(BLUE, RED, t / 0.1)
+    } else if t < 0.5 {
+        mix(RED, YELLOW, (t - 0.1) / 0.4)
+    } else {
+        // reaches white at 0.9 and stays there
+        mix(YELLOW, WHITE, (t - 0.5) / 0.4)
+    }
+}
+
 impl Colormap {
     /// The colour for `t` in `0.0..=1.0`.
     pub fn color(self, t: f32) -> Color {
         match self {
             Colormap::Viridis => viridis(t),
             Colormap::Jet => jet(t),
+            Colormap::Analyzer4D => analyzer4d(t),
         }
     }
 }
@@ -78,5 +106,25 @@ mod tests {
         assert_eq!(jet(2.0), jet(1.0));
         assert_eq!(Colormap::Jet.color(0.3), jet(0.3));
         assert_eq!(Colormap::default().color(0.3), viridis(0.3));
+    }
+
+    #[test]
+    fn analyzer4d_runs_from_blue_over_red_and_yellow_to_white() {
+        assert_eq!(rgba8(analyzer4d(0.0)), [0, 0, 255, 255]);
+        assert_eq!(rgba8(analyzer4d(0.05)), [128, 0, 128, 255]);
+        assert_eq!(rgba8(analyzer4d(0.1)), [255, 0, 0, 255]);
+        assert_eq!(rgba8(analyzer4d(0.3)), [255, 128, 0, 255]);
+        assert_eq!(rgba8(analyzer4d(0.5)), [255, 255, 0, 255]);
+        // halfway from yellow to white; (0.7 - 0.5) / 0.4 rounds to just below 0.5 in f32
+        let [r, g, b, _] = rgba8(analyzer4d(0.7));
+        assert!(
+            r == 255 && g == 255 && (127..=128).contains(&b),
+            "{r} {g} {b}"
+        );
+        assert_eq!(rgba8(analyzer4d(0.9)), [255, 255, 255, 255]);
+        assert_eq!(rgba8(analyzer4d(1.0)), [255, 255, 255, 255]);
+        assert_eq!(analyzer4d(-1.0), analyzer4d(0.0));
+        assert_eq!(analyzer4d(2.0), analyzer4d(1.0));
+        assert_eq!(Colormap::Analyzer4D.color(0.3), analyzer4d(0.3));
     }
 }

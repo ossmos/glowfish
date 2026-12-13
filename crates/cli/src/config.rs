@@ -24,7 +24,8 @@ mode = "surface"
 # "range": boxes from the minimum to the maximum (keeps peaks and gaps)
 cells = "max"
 # Colours of the amplitude: "viridis" (perceptually uniform, readable with colour vision
-# deficiencies) or "jet" (blue over cyan, yellow and red)
+# deficiencies), "jet" (blue over cyan, yellow and red) or "analyzer4d" (blue over red and
+# yellow to white)
 colormap = "viridis"
 # Most cells (cubes or surface vertices) drawn; lower it for older hardware.
 # 65536 gives 512 (time) x 128 (frequency) cells.
@@ -178,6 +179,8 @@ pub enum Cells {
 pub enum ColormapName {
     Viridis,
     Jet,
+    #[value(name = "analyzer4d")]
+    Analyzer4D,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -376,6 +379,7 @@ impl Config {
             colormap: match v.colormap {
                 ColormapName::Viridis => Colormap::Viridis,
                 ColormapName::Jet => Colormap::Jet,
+                ColormapName::Analyzer4D => Colormap::Analyzer4D,
             },
             clipboard: match self.clipboard.format {
                 ClipboardFormatName::Png => ClipboardFormat::Png,
