@@ -286,6 +286,7 @@ fn update_data(
             colormap: match config.colormap {
                 Colormap::Viridis => 0,
                 Colormap::Jet => 1,
+                Colormap::Analyzer4D => 2,
             },
             clip_x: material.params.clip_x,
             highlights,

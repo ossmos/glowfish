@@ -131,6 +131,8 @@ The colours come from a colormap, set with `--colormap` or
 - `jet`: dark blue over cyan, yellow and red to dark red, familiar from MATLAB and many
   measurement tools. Its bright cyan and yellow bands can look like edges that are not in the
   data, so compare values with the legend or the readout.
+- `analyzer4d`: blue over red and yellow to white, as in the Analyzer4D 3D view. Most of the
+  range runs through red and yellow, and the top tenth is plain white.
 
 The colormap applies to the plot, the legend and the timeline.
 
