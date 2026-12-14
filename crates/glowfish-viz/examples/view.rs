@@ -6,6 +6,8 @@
 //!   --range                  draw min..max boxes instead of columns up to the maximum
 //!   --auto                   scale to the displayed data instead of the file's full scale
 //!   --rows <start>..<end>    initial selection in rows
+//!   --highlights             show sample highlights (a box, a filled time range, a tinted
+//!                            frequency band) and dim the rest
 //!   --screenshot <png>       save a screenshot once the data is loaded, then exit
 
 use bevy::prelude::*;
@@ -13,8 +15,8 @@ use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_dis
 use bevy::winit::WinitSettings;
 use glowfish_data::{LoadPool, Scaling};
 use glowfish_viz::{
-    CellValue, Dataset, DisplayMode, DisplayedGrid, Selection, VisualizationConfig,
-    VisualizationPlugin,
+    CellValue, Dataset, DisplayMode, DisplayedGrid, Highlight, HighlightStyle, Selection, Span,
+    VisualizationConfig, VisualizationPlugin,
 };
 
 /// Frames and seconds rendered after loading finished before the screenshot is taken; render
@@ -36,6 +38,7 @@ fn main() -> AppExit {
     let mut config = VisualizationConfig::default();
     let mut selection = None;
     let mut screenshot = None;
+    let mut highlights = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--cubes" => config.mode = DisplayMode::Cubes,
@@ -53,6 +56,7 @@ fn main() -> AppExit {
                 selection = Some(Selection::new(start, end));
             }
             "--screenshot" => screenshot = args.next(),
+            "--highlights" => highlights = true,
             _ if path.is_none() => path = Some(arg),
             _ => {
                 eprintln!("unexpected argument {arg:?}");
@@ -62,7 +66,8 @@ fn main() -> AppExit {
     }
     let Some(path) = path else {
         eprintln!(
-            "usage: view <file> [--cubes] [--range] [--auto] [--rows a..b] [--screenshot png]"
+            "usage: view <file> [--cubes] [--range] [--auto] [--rows a..b] [--highlights] \
+             [--screenshot png]"
         );
         return AppExit::error();
     };
@@ -73,6 +78,10 @@ fn main() -> AppExit {
             return AppExit::error();
         }
     };
+    if highlights {
+        config.highlights = sample_highlights(&dataset);
+        config.dim_outside_highlights = true;
+    }
 
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
@@ -100,6 +109,53 @@ fn main() -> AppExit {
             .add_systems(Last, take_screenshot);
     }
     app.run()
+}
+
+/// A box, a filled time range and a tinted frequency band at fixed fractions of the file.
+fn sample_highlights(dataset: &Dataset) -> Vec<Highlight> {
+    let length = dataset.row_time_ms(dataset.rows() as f64);
+    let (low, high) = (
+        dataset.band_frequency(0.0),
+        dataset.band_frequency(dataset.bands() as f64),
+    );
+    let time = |a: f64, b: f64| Some(Span::new(Some(length * a), Some(length * b)));
+    let freq = |a: f64, b: f64| {
+        Some(Span::new(
+            Some(low + (high - low) * a),
+            Some(low + (high - low) * b),
+        ))
+    };
+    let highlight = |time_ms, freq_hz, style, color, label: &str| Highlight {
+        time_ms,
+        freq_hz,
+        amplitude: None,
+        style,
+        color,
+        label: Some(label.into()),
+    };
+    vec![
+        highlight(
+            time(0.2, 0.35),
+            freq(0.1, 0.35),
+            HighlightStyle::Box,
+            Color::srgb(1.0, 0.5, 0.05),
+            "box",
+        ),
+        highlight(
+            time(0.6, 0.65),
+            None,
+            HighlightStyle::Fill,
+            Color::srgb(0.9, 0.1, 0.1),
+            "fill",
+        ),
+        highlight(
+            None,
+            freq(0.7, 0.85),
+            HighlightStyle::Tint,
+            Color::srgb(0.1, 0.75, 0.8),
+            "tint",
+        ),
+    ]
 }
 
 fn take_screenshot(

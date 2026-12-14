@@ -29,7 +29,8 @@ pub fn run(
     let config = options.config()?;
     let dataset = open_dataset(file, &config)?;
     let selection = options.selection(&dataset)?;
-    let mut visualization = config.visualization()?;
+    options.check_highlights(&dataset);
+    let mut visualization = options.visualization(&config)?;
     if let Some((width, height)) = size {
         visualization.export_size = UVec2::new(width, height);
     }

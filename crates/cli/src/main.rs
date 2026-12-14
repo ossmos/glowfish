@@ -2,6 +2,7 @@
 
 mod config;
 mod export;
+mod highlight;
 mod options;
 mod viewer;
 

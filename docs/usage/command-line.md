@@ -45,11 +45,39 @@ These options work for the viewer and for `export`. They override the
 | `--distance <D>` | camera distance | `view.distance` |
 | `--threads <N>` | threads that load data, 0 for automatic | `loading.threads` |
 | `--cache-mb <MIB>` | memory for loaded data | `loading.cache_mb` |
+| `--highlight <SPEC>` | mark a region of a spectrogram; repeat for several, see [Highlights](#highlights) | |
+| `--dim` | darken the data outside of the highlights | |
 
 `--min` or `--max` without `--scaling` switch to fixed scaling; fixed scaling needs both.
 
 Times are given in milliseconds from the start of the file, as shown in the viewer's timeline.
 A window that reaches past the end of the file ends at the end of the file.
+
+### Highlights
+
+`--highlight` marks a time range, a frequency range, a time × frequency region or an amplitude
+range of a spectrogram. `SPEC` is a comma-separated list; at least one range is needed, and a
+highlight covers where all its ranges overlap.
+
+| Item | Meaning |
+| --- | --- |
+| `t=START..END` | time in ms from the start of the file; `s` and `ms` suffixes are allowed |
+| `f=LOW..HIGH` | frequency in Hz; `k`, `M`, `kHz`, `MHz` suffixes are allowed |
+| `a=MIN..MAX`, `a>MIN` | raw amplitude; the maximum of each cell is tested |
+| `style=STYLE` | `tint` (default): mix the colour in; `fill`: draw in the colour; `box`: wireframe box; `outline`: rectangle on the ground |
+| `color=COLOR` | a name (`red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `magenta`, `white`, `gray`, `black`) or `#RRGGBB`; default: a colour per highlight |
+| `label=TEXT` | shown next to the region and in the legend (no commas) |
+
+Range ends can be left out: `t=120..` is everything from 120 ms on. Every highlight is also marked
+on the axes (with `--axes`) and on the timeline. Only the first 8 highlights take part in `tint`,
+`fill` and `--dim`. Signal files show no highlights yet. When a folder is opened, the highlights
+apply to every file opened from it.
+
+```sh
+glowfish export file.000 -o events.png --axes --dim \
+    --highlight "t=20000..45000,f=200k..700k,style=box,label=event A" \
+    --highlight "a>7000000,color=red"
+```
 
 ## export
 

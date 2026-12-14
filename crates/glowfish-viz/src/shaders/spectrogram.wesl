@@ -5,6 +5,18 @@ import bevy_pbr::render::mesh_functions::{
     get_world_from_local, mesh_position_local_to_clip, mesh_normal_local_to_world
 };
 
+// keep MAX_HIGHLIGHTS in sync with MAX_SHADED_HIGHLIGHTS in highlight.rs
+const MAX_HIGHLIGHTS: u32 = 8u;
+
+struct Highlight {
+    // local x0, x1 (time cells), z0, z1 (frequency cells)
+    rect: vec4<f32>,
+    // sRGB colour; alpha is how much of it replaces the colormap
+    color: vec4<f32>,
+    // raw amplitude range of the cell maximum
+    amplitude: vec2<f32>,
+};
+
 struct Params {
     // cells with data: (time, frequency)
     dims: vec2<u32>,
@@ -20,6 +32,10 @@ struct Params {
     colormap: u32,
     // local x range that is inside the selection; the rest is discarded
     clip_x: vec2<f32>,
+    highlights: array<Highlight, MAX_HIGHLIGHTS>,
+    highlight_count: u32,
+    // brightness outside of all highlights; 1 leaves the data as it is
+    dim: f32,
 };
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> params: Params;
@@ -27,6 +43,8 @@ struct Params {
 
 const PLACEHOLDER_HEIGHT: f32 = 0.01;
 const PLACEHOLDER_COLOR: vec3<f32> = vec3<f32>(0.33, 0.33, 0.35);
+// raw value of cells without data: below every amplitude range
+const NO_VALUE: f32 = -3.0e38;
 const LIGHT: vec3<f32> = vec3<f32>(0.35, 0.85, 0.4);
 
 struct Vertex {
@@ -42,6 +60,9 @@ struct VertexOutput {
     @location(0) normal: vec3<f32>,
     @location(1) color: vec3<f32>,
     @location(2) local_x: f32,
+    @location(3) local_z: f32,
+    // raw maximum of the cell
+    @location(4) value: f32,
 };
 
 fn normalized(value: f32) -> f32 {
@@ -141,7 +162,34 @@ fn vertex(vertex: Vertex) -> VertexOutput {
     out.normal = mesh_normal_local_to_world(normal, vertex.instance_index);
     out.color = select(colormap(top), PLACEHOLDER_COLOR, empty);
     out.local_x = position.x;
+    out.local_z = position.z;
+    out.value = select(value.y, NO_VALUE, empty);
     return out;
+}
+
+fn inside(h: Highlight, in: VertexOutput) -> bool {
+    return in.local_x >= h.rect.x && in.local_x <= h.rect.y
+        && in.local_z >= h.rect.z && in.local_z <= h.rect.w
+        && in.value >= h.amplitude.x && in.value <= h.amplitude.y;
+}
+
+// the colour with highlights applied: tinted or filled inside, dimmed outside of all of them;
+// tested per fragment, so region borders are exact also inside of coarse cells
+fn highlighted(in: VertexOutput) -> vec3<f32> {
+    var color = in.color;
+    var matched = false;
+    for (var i = 0u; i < min(params.highlight_count, MAX_HIGHLIGHTS); i++) {
+        let h = params.highlights[i];
+        if inside(h, in) {
+            matched = true;
+            color = mix(color, h.color.rgb, h.color.a);
+        }
+    }
+    if !matched && params.dim < 1.0 {
+        let gray = vec3<f32>(dot(color, vec3<f32>(0.299, 0.587, 0.114)));
+        color = mix(gray, color, 0.3) * params.dim;
+    }
+    return color;
 }
 
 @fragment
@@ -150,5 +198,5 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
     let light = 0.45 + 0.55 * abs(dot(normalize(in.normal), normalize(LIGHT)));
-    return vec4<f32>(srgb_to_linear(in.color) * light, 1.0);
+    return vec4<f32>(srgb_to_linear(highlighted(in)) * light, 1.0);
 }

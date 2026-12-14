@@ -6,6 +6,7 @@ use glowfish_data::{Grid, MinMaxCell, ValueRange};
 
 use crate::camera::BlocksViewInput;
 use crate::colormap::rgba8;
+use crate::highlight::timeline_rect;
 use crate::spectrogram::value_range;
 use crate::{
     Colormap, Dataset, DisplayedGrid, Layout, Loading, Selection, VisualizationConfig,
@@ -76,7 +77,9 @@ impl Plugin for TimelinePlugin {
         app.init_resource::<TimelineDrag>().add_systems(
             Update,
             (
-                spawn_timeline.run_if(resource_exists::<crate::Rebuild>),
+                (spawn_timeline, spawn_highlight_markers)
+                    .chain()
+                    .run_if(resource_exists::<crate::Rebuild>),
                 timeline_input.before(crate::DataSystems),
                 (update_overview, update_window, update_progress).after(crate::DataSystems),
             )
@@ -189,6 +192,42 @@ fn spawn_timeline(
             ),
         ],
     ));
+}
+
+/// Rectangles of the highlights' time and frequency ranges over the overview, so highlights
+/// outside of the displayed window can be found.
+fn spawn_highlight_markers(
+    mut commands: Commands,
+    dataset: Res<Dataset>,
+    config: Res<VisualizationConfig>,
+    strips: Query<Entity, Added<TimelineStrip>>,
+) {
+    if dataset.kind != crate::DataKind::Spectrogram {
+        return;
+    }
+    for strip in &strips {
+        for highlight in &config.highlights {
+            let Some(rect) = timeline_rect(highlight, &dataset) else {
+                continue;
+            };
+            commands.spawn((
+                ChildOf(strip),
+                Pickable::IGNORE,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: percent(rect.x * 100.0),
+                    width: percent(rect.y * 100.0),
+                    top: percent(rect.z * 100.0),
+                    height: percent(rect.w * 100.0),
+                    min_width: px(2),
+                    border: px(2).all(),
+                    ..default()
+                },
+                BorderColor::all(highlight.color),
+                BackgroundColor(highlight.color.with_alpha(0.12)),
+            ));
+        }
+    }
 }
 
 /// Hatched placeholder pixels for unloaded data.

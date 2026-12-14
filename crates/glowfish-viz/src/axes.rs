@@ -7,20 +7,21 @@
 use bevy::prelude::*;
 
 use crate::camera::ViewRig;
+use crate::highlight::ground_rect;
 use crate::indicator::is_loading;
-use crate::layout::{FREQ_EXTENT, TIME_EXTENT};
+use crate::layout::{FREQ_EXTENT, TIME_EXTENT, VALUE_EXTENT};
 use crate::signal::plot_rect;
 use crate::spectrogram::value_range;
 use crate::{
-    DataKind, Dataset, DisplayedGrid, Labels, Loading, Selection, VisualizationConfig,
-    VisualizationEntity, format,
+    DataKind, Dataset, DisplayedGrid, HighlightStyle, Labels, Loading, Selection,
+    VisualizationConfig, VisualizationEntity, format,
 };
 
 const COLOR: Color = Color::srgb(0.75, 0.75, 0.78);
 /// Ticks to aim for along an axis.
 const TICKS: usize = 6;
 /// Distance of the spectrogram axes from the data, and length of their ticks, in world units.
-const OFFSET: f32 = 0.3;
+pub(crate) const OFFSET: f32 = 0.3;
 const TICK: f32 = 0.25;
 /// Tick length and label gap of the signal axes in logical pixels.
 const TICK_PX: f32 = 6.0;
@@ -65,6 +66,7 @@ struct Label {
     at: Vec2,
     text: String,
     anchor: Anchor,
+    color: Color,
 }
 
 /// Evenly spaced "nice" values (1, 2 or 5 times a power of ten) within `min..=max`, about
@@ -139,7 +141,7 @@ fn update_axes(
 ) {
     // no axes around a plot that is not drawn yet
     let axes = config.axes && !is_loading(displayed.as_deref(), &loading);
-    let wanted = match (axes, selection) {
+    let mut wanted = match (axes, selection.as_deref()) {
         (true, Some(selection)) => match dataset.kind {
             DataKind::Spectrogram => rigs
                 .iter()
@@ -148,20 +150,20 @@ fn update_axes(
                     spectrogram_axes(
                         &mut gizmos,
                         &dataset,
-                        &selection,
+                        selection,
                         &config.labels,
                         camera,
                         rig,
                     )
                 })
                 .unwrap_or_default(),
-            DataKind::Signal => match (cameras_2d.iter().next(), displayed) {
+            DataKind::Signal => match (cameras_2d.iter().next(), displayed.as_deref()) {
                 (Some((camera, transform)), Some(displayed)) => signal_axes(
                     &mut gizmos,
                     &dataset,
                     &config,
-                    &selection,
-                    &displayed,
+                    selection,
+                    displayed,
                     ui_scale.0,
                     camera,
                     transform,
@@ -171,6 +173,12 @@ fn update_axes(
         },
         _ => Vec::new(),
     };
+    if dataset.kind == DataKind::Spectrogram
+        && !is_loading(displayed.as_deref(), &loading)
+        && let (Some(selection), Some((camera, rig))) = (selection.as_deref(), rigs.iter().next())
+    {
+        wanted.extend(highlight_labels(&dataset, &config, selection, camera, rig));
+    }
     // labels of ticks outside of the view would cover the UI around it
     let view = rigs
         .iter()
@@ -224,7 +232,7 @@ fn spawn_label(commands: &mut Commands, label: &Label, ui_scale: f32) {
                 font_size: FontSize::Px(FONT_SIZE),
                 ..default()
             },
-            TextColor(COLOR),
+            TextColor(label.color),
             TextLayout::no_wrap(),
             Pickable::IGNORE,
         )],
@@ -247,7 +255,12 @@ fn spectrogram_axes(
         if let Some(at) = at
             && !text.is_empty()
         {
-            labels.push(Label { at, text, anchor });
+            labels.push(Label {
+                at,
+                text,
+                anchor,
+                color: COLOR,
+            });
         }
     };
 
@@ -308,6 +321,42 @@ fn spectrogram_axes(
     labels
 }
 
+/// The labels of highlights, above the far left corner of their region on the ground.
+fn highlight_labels(
+    dataset: &Dataset,
+    config: &VisualizationConfig,
+    selection: &Selection,
+    camera: &Camera,
+    rig: &ViewRig,
+) -> Vec<Label> {
+    let transform = GlobalTransform::from(rig.transform());
+    config
+        .highlights
+        .iter()
+        .filter_map(|highlight| {
+            // amplitude-only highlights have no place of their own; the legend lists them
+            if highlight.time_ms.is_none() && highlight.freq_hz.is_none() {
+                return None;
+            }
+            let text = highlight.label.clone().filter(|t| !t.is_empty())?;
+            let (x, z) = ground_rect(highlight, dataset, selection)?;
+            let top = match highlight.style {
+                HighlightStyle::Box => VALUE_EXTENT,
+                _ => 0.0,
+            };
+            let at = camera
+                .world_to_viewport(&transform, Vec3::new(x.x, top, z.x))
+                .ok()?;
+            Some(Label {
+                at,
+                text,
+                anchor: Anchor::Above,
+                color: highlight.color,
+            })
+        })
+        .collect()
+}
+
 /// Time below, amplitude left of the plot.
 #[allow(clippy::too_many_arguments)]
 fn signal_axes(
@@ -331,7 +380,12 @@ fn signal_axes(
         if let Some(at) = at
             && !text.is_empty()
         {
-            labels.push(Label { at, text, anchor });
+            labels.push(Label {
+                at,
+                text,
+                anchor,
+                color: COLOR,
+            });
         }
     };
 

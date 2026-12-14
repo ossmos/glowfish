@@ -10,10 +10,11 @@ use bevy::render::render_resource::{
 use bevy::shader::ShaderRef;
 use glowfish_data::{Grid, MinMaxCell, Scaling, ValueRange};
 
+use crate::highlight::local_rect;
 use crate::layout::{FREQ_EXTENT, TIME_EXTENT, VALUE_EXTENT};
 use crate::{
-    CellValue, Colormap, DataKind, Dataset, DisplayMode, DisplayedGrid, Selection,
-    VisualizationConfig, VisualizationEntity,
+    CellValue, Colormap, DataKind, Dataset, DisplayMode, DisplayedGrid, HighlightStyle,
+    MAX_SHADED_HIGHLIGHTS, Selection, VisualizationConfig, VisualizationEntity,
 };
 
 const SHADER_PATH: &str = "embedded://glowfish_viz/shaders/spectrogram.wesl";
@@ -44,6 +45,57 @@ pub struct SpectrogramParams {
     pub cell_value: u32,
     pub colormap: u32,
     pub clip_x: Vec2,
+    pub highlights: [HighlightParams; MAX_SHADED_HIGHLIGHTS],
+    pub highlight_count: u32,
+    /// Brightness of the data outside of all highlights; 1 leaves it as it is.
+    pub dim: f32,
+}
+
+/// A highlight as the shader sees it.
+#[derive(ShaderType, Debug, Clone, Copy, Default, PartialEq)]
+pub struct HighlightParams {
+    /// Region in local mesh units: x0, x1 (time cells), z0, z1 (frequency cells).
+    pub rect: Vec4,
+    /// sRGB colour; alpha is how much of it replaces the colormap (0 for outlined highlights,
+    /// which only count for dimming).
+    pub color: Vec4,
+    /// Raw amplitude range of the cell maximum.
+    pub amplitude: Vec2,
+}
+
+/// Share of the highlight colour in tinted regions.
+const TINT: f32 = 0.55;
+/// Brightness of the data outside of the highlights when dimmed.
+const DIM: f32 = 0.35;
+
+/// The highlights of `config` for the shader, in the local units of `grid`.
+fn highlight_params(
+    config: &VisualizationConfig,
+    dataset: &Dataset,
+    grid: &Grid<MinMaxCell>,
+) -> ([HighlightParams; MAX_SHADED_HIGHLIGHTS], u32, f32) {
+    let mut params = [HighlightParams::default(); MAX_SHADED_HIGHLIGHTS];
+    let mut count = 0;
+    for (slot, highlight) in params.iter_mut().zip(&config.highlights) {
+        let mix = match highlight.style {
+            HighlightStyle::Tint => TINT,
+            HighlightStyle::Fill => 1.0,
+            HighlightStyle::Box | HighlightStyle::Outline => 0.0,
+        };
+        let (min, max) = highlight.amplitude_range();
+        *slot = HighlightParams {
+            rect: local_rect(highlight, dataset, grid),
+            color: Vec3::from_array(highlight.color.to_srgba().to_f32_array_no_alpha()).extend(mix),
+            amplitude: Vec2::new(min, max),
+        };
+        count += 1;
+    }
+    let dim = if config.dim_outside_highlights && count > 0 {
+        DIM
+    } else {
+        1.0
+    };
+    (params, count, dim)
 }
 
 impl Material for SpectrogramMaterial {
@@ -217,6 +269,7 @@ fn update_data(
             continue;
         };
         let range = value_range(config.scaling, dataset.full_scale, grid);
+        let (highlights, highlight_count, dim) = highlight_params(&config, &dataset, grid);
         material.params = SpectrogramParams {
             dims: UVec2::new(grid.time_cells as u32, grid.freq_cells as u32),
             value_min: range.min,
@@ -235,6 +288,9 @@ fn update_data(
                 Colormap::Jet => 1,
             },
             clip_x: material.params.clip_x,
+            highlights,
+            highlight_count,
+            dim,
         };
         if let Some(mut image) = images.get_mut(&material.data) {
             let width = image.width() as usize;

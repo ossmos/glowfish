@@ -3,9 +3,10 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, bail};
 use clap::Args;
 use glowfish_data::LoadPool;
-use glowfish_viz::{Dataset, Selection};
+use glowfish_viz::{DataKind, Dataset, MAX_SHADED_HIGHLIGHTS, Selection, VisualizationConfig};
 
 use crate::config::{Cells, ColormapName, Config, Mode, ScalingMode};
+use crate::highlight::{HighlightSpec, parse_highlight};
 
 /// Options shared by the viewer and the export; they override the configuration file.
 #[derive(Debug, Clone, Default, Args)]
@@ -67,6 +68,16 @@ pub struct ViewOptions {
     /// Memory for cached data in MiB
     #[arg(long, value_name = "MIB")]
     pub cache_mb: Option<usize>,
+
+    /// Mark a region of a spectrogram; repeat for several. SPEC is a comma-separated list of
+    /// t=START..END (ms), f=LOW..HIGH (Hz, k/M suffixes), a=MIN..MAX or a>MIN (amplitude),
+    /// style=tint|fill|box|outline, color=NAME|#RRGGBB, label=TEXT.
+    /// Example: --highlight "t=120..180,f=20k..40k,style=box,label=crack"
+    #[arg(long = "highlight", value_name = "SPEC", value_parser = parse_highlight)]
+    pub highlights: Vec<HighlightSpec>,
+    /// Darken the data outside of the highlights
+    #[arg(long)]
+    pub dim: bool,
 }
 
 impl ViewOptions {
@@ -76,6 +87,32 @@ impl ViewOptions {
         self.apply(&mut config);
         config.validate().context("invalid options")?;
         Ok(config)
+    }
+
+    /// The visualization settings of `config` with the highlights of these options.
+    pub fn visualization(&self, config: &Config) -> anyhow::Result<VisualizationConfig> {
+        let mut visualization = config.visualization()?;
+        visualization.highlights = self
+            .highlights
+            .iter()
+            .enumerate()
+            .map(|(i, spec)| spec.resolve(i))
+            .collect();
+        visualization.dim_outside_highlights = self.dim;
+        if self.highlights.len() > MAX_SHADED_HIGHLIGHTS {
+            eprintln!(
+                "warning: only the first {MAX_SHADED_HIGHLIGHTS} highlights are used for tint, \
+                 fill and --dim"
+            );
+        }
+        Ok(visualization)
+    }
+
+    /// Warns about highlights that cannot be shown for `dataset`.
+    pub fn check_highlights(&self, dataset: &Dataset) {
+        if !self.highlights.is_empty() && dataset.kind == DataKind::Signal {
+            eprintln!("warning: highlights are only shown for spectrograms, not for signals");
+        }
     }
 
     fn apply(&self, config: &mut Config) {

@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use glowfish_data::Scaling;
 
-use crate::Labels;
+use crate::{Highlight, Labels};
 
 /// How spectrograms are drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -111,6 +111,10 @@ pub struct VisualizationConfig {
     /// Width of a panel left of the view in UI pixels (scaled by `UiScale`); the view, HUD and
     /// timeline start right of it. The panel's owner provides a full-window UI camera.
     pub view_left: f32,
+    /// Marked regions of spectrograms.
+    pub highlights: Vec<Highlight>,
+    /// Darken and desaturate the data outside of all highlights.
+    pub dim_outside_highlights: bool,
 }
 
 impl VisualizationConfig {
@@ -136,6 +140,8 @@ impl Default for VisualizationConfig {
             labels: Labels::default(),
             export_size: UVec2::new(1920, 1080),
             view_left: 0.0,
+            highlights: Vec::new(),
+            dim_outside_highlights: false,
         }
     }
 }

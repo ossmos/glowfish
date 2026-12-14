@@ -9,6 +9,7 @@ mod colormap;
 mod config;
 mod dataset;
 mod format;
+mod highlight;
 mod hud;
 mod indicator;
 mod labels;
@@ -28,6 +29,7 @@ pub use config::{
     VisualizationConfig,
 };
 pub use dataset::{DataKind, Dataset, Selection};
+pub use highlight::{Highlight, HighlightStyle, MAX_SHADED_HIGHLIGHTS, Span};
 pub use labels::{Labels, fill};
 pub use loading::{DataPlugin, DataSystems, DisplayedGrid, Loading, grid_size};
 pub use report::{Report, ReportError, TIMEOUT_SECS, render_report, report_perspective, save_png};
@@ -72,6 +74,7 @@ impl Plugin for VisualizationPlugin {
                 timeline::TimelinePlugin,
                 hud::HudPlugin,
                 indicator::IndicatorPlugin,
+                highlight::HighlightPlugin,
             ))
             .add_systems(
                 First,

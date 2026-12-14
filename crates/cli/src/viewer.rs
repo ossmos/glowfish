@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use bevy::audio::AudioPlugin;
 use bevy::prelude::*;
 use glowfish_app::{Database, FolderPlugin};
-use glowfish_viz::VisualizationPlugin;
+use glowfish_viz::{VisualizationConfig, VisualizationPlugin};
 
 use crate::config::Config;
 use crate::options::{ViewOptions, open_dataset};
@@ -29,15 +29,17 @@ pub fn run(
             None => return Ok(()),
         },
     };
+    let visualization = options.visualization(&config)?;
     if path.is_dir() {
-        return run_folder(path, &config);
+        return run_folder(path, &config, visualization);
     }
     let dataset = open_dataset(&path, &config)?;
     let selection = options.selection(&dataset)?;
+    options.check_highlights(&dataset);
 
     let mut app = App::new();
     app.add_plugins(default_plugins(format!("glowfish – {}", dataset.name)))
-        .insert_resource(config.visualization()?)
+        .insert_resource(visualization)
         .add_plugins(VisualizationPlugin)
         .insert_resource(dataset);
     if let Some(selection) = selection {
@@ -47,10 +49,15 @@ pub fn run(
 }
 
 /// The folder panel next to the view; files are opened from the panel.
-fn run_folder(root: PathBuf, config: &Config) -> anyhow::Result<()> {
+/// Highlights given on the command line apply to every file opened from the panel.
+fn run_folder(
+    root: PathBuf,
+    config: &Config,
+    visualization: VisualizationConfig,
+) -> anyhow::Result<()> {
     let mut app = App::new();
     app.add_plugins(default_plugins(format!("glowfish – {}", root.display())))
-        .insert_resource(config.visualization()?)
+        .insert_resource(visualization)
         .add_plugins(VisualizationPlugin)
         .add_plugins(FolderPlugin {
             root,

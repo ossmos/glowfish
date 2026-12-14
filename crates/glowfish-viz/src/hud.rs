@@ -303,6 +303,32 @@ fn spawn_hud(
             .entity(labels)
             .with_child(colored_text(axes, 13.0, Color::srgb(0.65, 0.65, 0.65)));
     }
+    // highlights with a label: colour swatch and label
+    if dataset.kind == DataKind::Spectrogram {
+        for highlight in &config.highlights {
+            let Some(label) = highlight.label.clone().filter(|l| !l.is_empty()) else {
+                continue;
+            };
+            commands.entity(labels).with_child((
+                Node {
+                    column_gap: px(6),
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                children![
+                    (
+                        Node {
+                            width: px(12),
+                            height: px(12),
+                            ..default()
+                        },
+                        BackgroundColor(highlight.color),
+                    ),
+                    colored_text(label, 13.0, highlight.color),
+                ],
+            ));
+        }
+    }
     if interactive {
         commands
             .entity(labels)
